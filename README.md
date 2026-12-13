@@ -1,5 +1,9 @@
 # 🩸 Blood Donation Redirector 🚀
 
+[![Deploy Blood](https://github.com/Sir-BarBosh/blood-donation-redirector/actions/workflows/deploy-blood.yml/badge.svg)](https://github.com/Sir-BarBosh/blood-donation-redirector/actions/workflows/deploy-blood.yml)
+[![Link Checker](https://github.com/Sir-BarBosh/blood-donation-redirector/actions/workflows/check-links.yml/badge.svg)](https://github.com/Sir-BarBosh/blood-donation-redirector/actions/workflows/check-links.yml)
+[![Security](https://github.com/Sir-BarBosh/blood-donation-redirector/actions/workflows/security.yml/badge.svg)](https://github.com/Sir-BarBosh/blood-donation-redirector/actions/workflows/security.yml)
+
 Welcome! This little app has a big mission: to get you to your local blood donation website, STAT! 🚑 Build this just have something to link to in my Discord Pofile. 
 
 ## 🤔 So, what does it do?
@@ -72,7 +76,14 @@ If you prefer to run the application directly on your machine without Docker, fo
 
 ## ✅ Testing
 
-This project does not currently include specific unit or integration tests. However, standard Next.js projects typically use testing frameworks like Jest or React Testing Library.
+Run the verification suite locally:
+
+```bash
+npm run lint         # ESLint checks
+npm run typecheck    # TypeScript type checking
+npm test             # Vitest unit, component, and data validation tests
+npm run check-links  # Verify all URLs in src/data/donation-sites.json are reachable
+```
 
 To build the project for production locally:
 

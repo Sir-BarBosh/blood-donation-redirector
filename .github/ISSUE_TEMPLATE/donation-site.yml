@@ -1,0 +1,41 @@
+name: Add or update a blood donation site
+description: Suggest a new country entry or fix an outdated URL in donation-sites.json
+title: "[Site]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: request_type
+    attributes:
+      label: Request type
+      options:
+        - Add a missing country
+        - Update an existing URL
+        - Report a broken or incorrect redirect
+    validations:
+      required: true
+
+  - type: input
+    id: country
+    attributes:
+      label: Country & ISO 3166-1 alpha-2 code
+      description: Two-letter uppercase country code (e.g., AU, JP, BR).
+      placeholder: "e.g., Australia (AU)"
+    validations:
+      required: true
+
+  - type: input
+    id: url
+    attributes:
+      label: Official blood donation website URL
+      description: Please provide the official national blood service URL (HTTPS preferred).
+      placeholder: "https://..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional context
+      description: Any extra details (e.g., why the current URL changed or regional coverage notes).
+    validations:
+      required: false

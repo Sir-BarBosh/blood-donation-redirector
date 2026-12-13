@@ -1,0 +1,155 @@
+name: Link Checker
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-links:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Check donation site URLs
+        id: link-check
+        continue-on-error: true
+        run: node scripts/check-links.mjs --json link-report.json
+
+      - name: Write job summary
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync("link-report.json", "utf8"));
+            const lines = [
+              "## Blood Donation Site Link Check",
+              "",
+              `- **Checked at:** ${report.checkedAt}`,
+              `- **Unique URLs:** ${report.total}`,
+              `- **Healthy:** ${report.ok.length}`,
+              `- **Warnings (403/429):** ${report.warnings.length}`,
+              `- **Broken:** ${report.broken.length}`,
+              `- **Plain HTTP (info):** ${report.insecureHttp.length}`,
+              "",
+            ];
+            if (report.broken.length > 0) {
+              lines.push("### Broken Links", "", "| Countries | URL | Result |", "| --- | --- | --- |");
+              for (const item of report.broken) {
+                const detail = item.status !== null ? `HTTP ${item.status}` : item.error;
+                lines.push(`| ${item.countries.join(", ")} | ${item.url} | ${detail} |`);
+              }
+              lines.push("");
+            }
+            if (report.warnings.length > 0) {
+              lines.push("### Warnings (Bot / Rate-Limit Protection)", "", "| Countries | URL | Status |", "| --- | --- | --- |");
+              for (const item of report.warnings) {
+                lines.push(`| ${item.countries.join(", ")} | ${item.url} | HTTP ${item.status} |`);
+              }
+              lines.push("");
+            }
+            if (report.insecureHttp.length > 0) {
+              lines.push("### Non-HTTPS URLs (Informational)", "", "| Countries | URL |", "| --- | --- |");
+              for (const item of report.insecureHttp) {
+                lines.push(`| ${item.countries.join(", ")} | ${item.url} |`);
+              }
+              lines.push("");
+            }
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          '
+
+      - name: Manage broken-link issue
+        uses: actions/github-script@v9.0.0
+        with:
+          script: |
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync("link-report.json", "utf8"));
+            const { owner, repo } = context.repo;
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const labelName = "broken-link";
+
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: labelName });
+            } catch (error) {
+              if (error.status === 404) {
+                await github.rest.issues.createLabel({
+                  owner,
+                  repo,
+                  name: labelName,
+                  color: "b60205",
+                  description: "Automated report for unreachable blood donation URLs",
+                });
+              } else {
+                throw error;
+              }
+            }
+
+            const openIssues = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: "open",
+              labels: labelName,
+              per_page: 10,
+            });
+            const existingIssue = openIssues.data[0];
+
+            if (report.broken.length > 0) {
+              const rows = report.broken.map((item) => {
+                const detail = item.status !== null ? `HTTP ${item.status}` : item.error;
+                return `| \`${item.countries.join("`, `")}\` | ${item.url} | ${detail} |`;
+              });
+
+              const body = [
+                `The scheduled link checker found **${report.broken.length}** broken URL(s) in \`src/data/donation-sites.json\`.`,
+                "",
+                "| Country Code(s) | URL | Status / Error |",
+                "| --- | --- | --- |",
+                ...rows,
+                "",
+                `Checked at: \`${report.checkedAt}\``,
+                `Workflow run: ${runUrl}`,
+              ].join("\n");
+
+              if (existingIssue) {
+                await github.rest.issues.update({
+                  owner,
+                  repo,
+                  issue_number: existingIssue.number,
+                  title: "Broken blood donation site link(s) detected",
+                  body,
+                });
+              } else {
+                await github.rest.issues.create({
+                  owner,
+                  repo,
+                  title: "Broken blood donation site link(s) detected",
+                  body,
+                  labels: ["bug", labelName],
+                });
+              }
+
+              core.setFailed(`Found ${report.broken.length} broken link(s).`);
+            } else if (existingIssue) {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: existingIssue.number,
+                body: `All URLs in \`src/data/donation-sites.json\` passed in [workflow run #${context.runNumber}](${runUrl}). Closing this issue.`,
+              });
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: existingIssue.number,
+                state: "closed",
+              });
+            }
