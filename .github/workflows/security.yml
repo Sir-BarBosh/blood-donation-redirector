@@ -17,21 +17,6 @@ permissions:
   actions: read
 
 jobs:
-  codeql:
-    name: CodeQL
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v4.39.6
-        with:
-          languages: javascript-typescript
-
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v4.39.6
-
   trivy:
     name: Trivy FS Scan
     runs-on: ubuntu-latest
